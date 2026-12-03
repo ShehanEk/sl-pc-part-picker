@@ -1,7 +1,7 @@
 import { BLUE, CategoryChip, INK, LABEL, MONO, MUTED, OG_SIZE, ogImage } from '@/lib/og'
 import { CATEGORY_COPY, isCategory, rupees } from '@/lib/site'
 import { displayName } from '@/lib/specs'
-import { loadCategory } from '@/queries/seo'
+import { loadPart } from '@/queries/seo'
 
 /**
  * The share image for a part page: the cheapest shop and its price.
@@ -28,7 +28,7 @@ export default async function Image({
   const { category, partId } = await params
   if (!isCategory(category)) return new Response('Not found', { status: 404 })
   const slot = category
-  const part = (await loadCategory(slot)).find((p) => p.partId === partId)
+  const part = (await loadPart(slot, partId))?.part
   if (!part) return new Response('Not found', { status: 404 })
 
   const name = displayName(part)

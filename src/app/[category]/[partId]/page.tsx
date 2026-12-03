@@ -7,9 +7,9 @@ import { CATEGORY_STYLE } from '@/app/components/PartIcons'
 import { AdSense } from '@/app/components/AdSense'
 import { PriceChart } from '@/app/components/PriceChart'
 import { SiteFooter, SiteHeader } from '@/app/components/SiteChrome'
-import { CATEGORIES, CATEGORY_COPY, isBuildSlot, isCategory, type Category, SITE_NAME, canonical, rupees, sentenceCase } from '@/lib/site'
+import { CATEGORY_COPY, isBuildSlot, isCategory, type Category, SITE_NAME, canonical, rupees, sentenceCase } from '@/lib/site'
 import { displayName, fitNote, isCpuCooler, specLines, specPhrase } from '@/lib/specs'
-import { loadCategory, loadDirectory, loadPriceIndex } from '@/queries/seo'
+import { loadPart } from '@/queries/seo'
 
 /**
  * A page per part — /gpu/rtx-5070-12gb.
@@ -19,24 +19,17 @@ import { loadCategory, loadDirectory, loadPriceIndex } from '@/queries/seo'
  * a page that answers only that question is the only thing that can rank for
  * it. So the cheapest in-stock shop leads, with a way straight to it.
  *
- * Everything here is rendered on the server and prerendered at build, so the
- * price, the shops and the specs are all in the initial HTML.
+ * Everything here is rendered on the server, so the price, the shops and the
+ * specs are all in the initial HTML. Pages render on first request and are
+ * then cached rather than prerendered at build: ~2,500 pages at every deploy
+ * cost Neon transfer for pages most visitors never open. An unknown part
+ * 404s through notFound().
  */
 
 export const revalidate = 172800
-export const dynamicParams = false
 
-/**
- * Both segments are returned here rather than inheriting `category` from the
- * parent. Cascading only happens when the parent segment is a layout; the
- * category route is a page, which terminates, so its params do not reach this
- * one — and a leaf that returns only `partId` silently generates nothing.
- */
-export async function generateStaticParams() {
-  const directory = await loadDirectory()
-  return CATEGORIES.flatMap((category) =>
-    directory[category].map((p) => ({ category, partId: p.partId })),
-  )
+export function generateStaticParams() {
+  return []
 }
 
 function asSlot(value: string): Category | null {
@@ -47,8 +40,8 @@ function asSlot(value: string): Category | null {
 async function find(categoryParam: string, partId: string) {
   const slot = asSlot(categoryParam)
   if (!slot) return null
-  const part = (await loadCategory(slot)).find((p) => p.partId === partId)
-  return part ? { slot, part } : null
+  const data = await loadPart(slot, partId)
+  return data ? { slot, ...data } : null
 }
 
 export async function generateMetadata({
@@ -111,7 +104,7 @@ export default async function PartPage({
   const found = await find(category, partId)
   if (!found) notFound()
 
-  const { slot, part } = found
+  const { slot, part, related, series } = found
   const copy = CATEGORY_COPY[slot]
   const { Icon, tint, ink, strong } = CATEGORY_STYLE[slot]
   // Peripherals, laptops and consoles have pages but no place in a build, and
@@ -131,19 +124,8 @@ export default async function PartPage({
   const best = buyable[0] ?? null
   const dearest = buyable.length > 1 ? Math.max(...buyable.map((o) => o.priceLkr)) : null
 
-  const [inCategory, priceIndex] = await Promise.all([loadCategory(slot), loadPriceIndex()])
-  const series = priceIndex[part.partId] ?? []
   const seriesLow = series.length ? Math.min(...series.map((p) => p.lowestLkr)) : null
   const seriesHigh = series.length ? Math.max(...series.map((p) => p.lowestLkr)) : null
-
-  // Neighbours by price, for people who landed here and want the alternative.
-  const siblings = inCategory.filter((p) => p.partId !== part.partId)
-  const anchor = part.bestLkr ?? part.lowLkr
-  const related = siblings
-    .map((p) => ({ p, delta: Math.abs((p.bestLkr ?? p.lowLkr) - anchor) }))
-    .sort((a, b) => a.delta - b.delta)
-    .slice(0, 6)
-    .map((r) => r.p)
 
   const jsonLd = {
     '@context': 'https://schema.org',

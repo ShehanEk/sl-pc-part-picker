@@ -1,5 +1,5 @@
 import { unstable_cache } from 'next/cache'
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 
 import { getDb } from '@/db'
 import { listings, parts, priceHistory } from '@/db/schema'
@@ -86,11 +86,22 @@ export const loadCategory = unstable_cache(_loadCategory, ['seo-category'], {
 })
 
 async function _loadCategory(category: Category): Promise<SeoPart[]> {
+  const out = await seoParts(eq(parts.category, category))
+  out.sort(
+    (a, b) =>
+      Number(b.inStockShops > 0) - Number(a.inStockShops > 0) ||
+      (a.bestLkr ?? a.lowLkr) - (b.bestLkr ?? b.lowLkr),
+  )
+  return out
+}
+
+/** Parts matching `where`, with their offers, as the pages show them. */
+async function seoParts(where: SQL | undefined): Promise<SeoPart[]> {
   const db = getDb()
-  const inCategory = db.select({ partId: parts.partId }).from(parts).where(eq(parts.category, category))
+  const matching = db.select({ partId: parts.partId }).from(parts).where(where)
   const [allParts, allListings] = await Promise.all([
-    db.select().from(parts).where(eq(parts.category, category)),
-    db.select().from(listings).where(inArray(listings.partId, inCategory)),
+    db.select().from(parts).where(where),
+    db.select().from(listings).where(inArray(listings.partId, matching)),
   ])
 
   const staleBefore = Date.now() - STALE_AFTER_DAYS * 86_400_000
@@ -177,13 +188,77 @@ async function _loadCategory(category: Category): Promise<SeoPart[]> {
     })
   }
 
-  out.sort(
-    (a, b) =>
-      Number(b.inStockShops > 0) - Number(a.inStockShops > 0) ||
-      (a.bestLkr ?? a.lowLkr) - (b.bestLkr ?? b.lowLkr),
-  )
-
   return out
+}
+
+export type PartPage = { part: SeoPart; related: SeoPart[]; series: PricePoint[] }
+
+/**
+ * One part page's data: the part, its six nearest-priced neighbours and its
+ * price series, a few KB in all.
+ *
+ * Part pages used to read their whole category (up to ~1 MB) and the whole
+ * price index (~0.9 MB) to show one part. After each nightly cache clear every
+ * visited or crawled part page refetched both, about 200 MB of Neon transfer
+ * per clear (measured 2026-12-02/03). Here only the rows the page shows leave
+ * the database.
+ */
+export const loadPart = unstable_cache(_loadPart, ['seo-part'], {
+  revalidate: CACHE_SECONDS,
+  tags: ['catalog'],
+})
+
+async function _loadPart(category: Category, partId: string): Promise<PartPage | null> {
+  const db = getDb()
+  const [part] = await seoParts(and(eq(parts.category, category), eq(parts.partId, partId)))
+  if (!part) return null
+
+  // Nearest by headline price: the cheapest buyable offer, else the lowest
+  // listed, the same rule as bestLkr ?? lowLkr.
+  const anchor = part.bestLkr ?? part.lowLkr
+  const near = await db
+    .select({ partId: listings.partId })
+    .from(listings)
+    .innerJoin(parts, eq(parts.partId, listings.partId))
+    .where(and(eq(parts.category, category), ne(listings.partId, partId)))
+    .groupBy(listings.partId)
+    .orderBy(
+      sql`abs(coalesce(
+        min(${listings.priceLkr}) filter (
+          where ${listings.inStock}
+            and ${listings.scrapedAt} >= now() - make_interval(days => ${STALE_AFTER_DAYS})
+        ),
+        min(${listings.priceLkr})
+      ) - ${anchor})`,
+    )
+    .limit(6)
+
+  const ids = near.map((r) => r.partId)
+  const [related, series] = await Promise.all([
+    ids.length ? seoParts(inArray(parts.partId, ids)) : Promise.resolve([]),
+    priceSeries(partId),
+  ])
+  const order = new Map(ids.map((id, i) => [id, i]))
+  related.sort((a, b) => order.get(a.partId)! - order.get(b.partId)!)
+
+  return { part, related, series }
+}
+
+async function priceSeries(partId: string, days = 90): Promise<PricePoint[]> {
+  const rows = await getDb()
+    .select({
+      day: priceHistory.recordedOn,
+      lowest: sql<string>`min(${priceHistory.priceLkr})`,
+    })
+    .from(priceHistory)
+    .where(
+      sql`${priceHistory.partId} = ${partId}
+          and ${priceHistory.recordedOn} >= current_date - make_interval(days => ${days})
+          and coalesce(${priceHistory.inStock}, true)`,
+    )
+    .groupBy(priceHistory.recordedOn)
+    .orderBy(asc(priceHistory.recordedOn))
+  return rows.map((r) => ({ day: String(r.day), lowestLkr: Number(r.lowest) }))
 }
 
 export type PricePoint = { day: string; lowestLkr: number }
