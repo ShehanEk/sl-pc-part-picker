@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { cache } from 'react'
 
 import { AddToBuild } from '@/app/components/AddToBuild'
 import { CATEGORY_STYLE } from '@/app/components/PartIcons'
@@ -37,13 +38,17 @@ function asSlot(value: string): Category | null {
 }
 
 
-async function find(categoryParam: string, partId: string) {
+/**
+ * Once per request: generateMetadata and the page both need the part, and
+ * without this each was its own cache miss, so two Neon reads per first view.
+ */
+const find = cache(async (categoryParam: string, partId: string) => {
   const slot = asSlot(categoryParam)
   if (!slot) return null
   if (!(await loadPartIds(slot)).includes(partId)) return null
   const data = await loadPart(slot, partId)
   return data ? { slot, ...data } : null
-}
+})
 
 export async function generateMetadata({
   params,

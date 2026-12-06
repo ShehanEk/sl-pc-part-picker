@@ -26,6 +26,28 @@ import type { CoolingType } from '@/lib/specs'
  */
 const CACHE_SECONDS = 172_800
 
+/**
+ * Bump when any cached function below changes what it returns, so entries in
+ * the old shape are not served after a deploy.
+ */
+const CACHE_VERSION = 'v1'
+
+/**
+ * unstable_cache with a key that is the same in every bundle.
+ *
+ * unstable_cache keys each entry on `fn.toString()`. The minifier compiles this
+ * file differently for pages than for route handlers (share images, sitemap),
+ * so the two got different keys and each filled its own copy of every entry
+ * from Neon: a part page and its share image read the same part twice
+ * (measured 2026-12-06). A wrapper whose toString is fixed gives one key, and
+ * CACHE_VERSION takes over the job of invalidating on code changes.
+ */
+function cached<A extends unknown[], R>(name: string, fn: (...args: A) => Promise<R>) {
+  const cb = (...args: A) => fn(...args)
+  cb.toString = () => `${name}-${CACHE_VERSION}`
+  return unstable_cache(cb, [name, CACHE_VERSION], { revalidate: CACHE_SECONDS, tags: ['catalog'] })
+}
+
 /** How old a listing may be before its price is presented as last-seen. */
 export const STALE_AFTER_DAYS = 7
 
@@ -80,10 +102,7 @@ export async function loadDirectory(): Promise<Directory> {
  * being served, so prices would have stopped updating without an error on the
  * page. Ten entries keep each well under it.
  */
-export const loadCategory = unstable_cache(_loadCategory, ['seo-category'], {
-  revalidate: CACHE_SECONDS,
-  tags: ['catalog'],
-})
+export const loadCategory = cached('seo-category', _loadCategory)
 
 async function _loadCategory(category: Category): Promise<SeoPart[]> {
   const out = await seoParts(eq(parts.category, category))
@@ -199,10 +218,7 @@ async function seoParts(where: SQL | undefined): Promise<SeoPart[]> {
  * its own cache miss, and the trickle kept Neon awake all day (~5 CU-hrs/day,
  * measured 2026-12-06).
  */
-export const loadPartIds = unstable_cache(_loadPartIds, ['seo-part-ids'], {
-  revalidate: CACHE_SECONDS,
-  tags: ['catalog'],
-})
+export const loadPartIds = cached('seo-part-ids', _loadPartIds)
 
 async function _loadPartIds(category: Category): Promise<string[]> {
   const rows = await getDb()
@@ -225,10 +241,7 @@ export type PartPage = { part: SeoPart; related: SeoPart[]; series: PricePoint[]
  * per clear (measured 2026-12-02/03). Here only the rows the page shows leave
  * the database.
  */
-export const loadPart = unstable_cache(_loadPart, ['seo-part'], {
-  revalidate: CACHE_SECONDS,
-  tags: ['catalog'],
-})
+export const loadPart = cached('seo-part', _loadPart)
 
 async function _loadPart(category: Category, partId: string): Promise<PartPage | null> {
   const db = getDb()
@@ -293,10 +306,7 @@ export type PricePoint = { day: string; lowestLkr: number }
  * There are ~1,000 part pages. Fetching a series per page would mean ~1,000
  * round trips per build; the whole table is small enough to hand back at once.
  */
-export const loadPriceIndex = unstable_cache(_loadPriceIndex, ['seo-price-index'], {
-  revalidate: CACHE_SECONDS,
-  tags: ['catalog'],
-})
+export const loadPriceIndex = cached('seo-price-index', _loadPriceIndex)
 
 async function _loadPriceIndex(days = 90): Promise<Record<string, PricePoint[]>> {
   const db = getDb()
