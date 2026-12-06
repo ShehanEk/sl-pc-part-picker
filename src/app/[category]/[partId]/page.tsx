@@ -9,7 +9,7 @@ import { PriceChart } from '@/app/components/PriceChart'
 import { SiteFooter, SiteHeader } from '@/app/components/SiteChrome'
 import { CATEGORY_COPY, isBuildSlot, isCategory, type Category, SITE_NAME, canonical, rupees, sentenceCase } from '@/lib/site'
 import { displayName, fitNote, isCpuCooler, specLines, specPhrase } from '@/lib/specs'
-import { loadPart } from '@/queries/seo'
+import { loadPart, loadPartIds } from '@/queries/seo'
 
 /**
  * A page per part — /gpu/rtx-5070-12gb.
@@ -40,6 +40,7 @@ function asSlot(value: string): Category | null {
 async function find(categoryParam: string, partId: string) {
   const slot = asSlot(categoryParam)
   if (!slot) return null
+  if (!(await loadPartIds(slot)).includes(partId)) return null
   const data = await loadPart(slot, partId)
   return data ? { slot, ...data } : null
 }

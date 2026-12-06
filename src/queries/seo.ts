@@ -191,6 +191,28 @@ async function seoParts(where: SQL | undefined): Promise<SeoPart[]> {
   return out
 }
 
+/**
+ * The ids of every part in a category that has a page, a few KB per category.
+ *
+ * Checked before loadPart so that a URL for a part we don't have (old links,
+ * bots guessing) 404s without a database query. Without it each made-up id was
+ * its own cache miss, and the trickle kept Neon awake all day (~5 CU-hrs/day,
+ * measured 2026-12-06).
+ */
+export const loadPartIds = unstable_cache(_loadPartIds, ['seo-part-ids'], {
+  revalidate: CACHE_SECONDS,
+  tags: ['catalog'],
+})
+
+async function _loadPartIds(category: Category): Promise<string[]> {
+  const rows = await getDb()
+    .selectDistinct({ partId: listings.partId })
+    .from(listings)
+    .innerJoin(parts, eq(parts.partId, listings.partId))
+    .where(eq(parts.category, category))
+  return rows.map((r) => r.partId)
+}
+
 export type PartPage = { part: SeoPart; related: SeoPart[]; series: PricePoint[] }
 
 /**
@@ -211,6 +233,8 @@ export const loadPart = unstable_cache(_loadPart, ['seo-part'], {
 async function _loadPart(category: Category, partId: string): Promise<PartPage | null> {
   const db = getDb()
   const [part] = await seoParts(and(eq(parts.category, category), eq(parts.partId, partId)))
+  // One line per cache miss, so Vercel's logs show what still reaches Neon.
+  console.log(`seo-part miss ${category}/${partId} ${part ? 'found' : 'none'}`)
   if (!part) return null
 
   // Nearest by headline price: the cheapest buyable offer, else the lowest
