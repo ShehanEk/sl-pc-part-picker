@@ -105,13 +105,70 @@ export async function loadDirectory(): Promise<Directory> {
 export const loadCategory = cached('seo-category', _loadCategory)
 
 async function _loadCategory(category: Category): Promise<SeoPart[]> {
-  const out = await seoParts(eq(parts.category, category))
-  out.sort(
+  if (prefill) return prefill.categories.get(category) ?? []
+  return directoryOrder(await seoParts(eq(parts.category, category)))
+}
+
+/** In stock first, then cheapest. */
+function directoryOrder(list: SeoPart[]): SeoPart[] {
+  return list.sort(
     (a, b) =>
       Number(b.inStockShops > 0) - Number(a.inStockShops > 0) ||
       (a.bestLkr ?? a.lowLkr) - (b.bestLkr ?? b.lowLkr),
   )
-  return out
+}
+
+/**
+ * The whole catalogue, built in bulk by warmCatalogue(). While it is set, the
+ * cached loaders read from it instead of Neon.
+ */
+let prefill: {
+  categories: Map<Category, SeoPart[]>
+  pages: Map<string, PartPage>
+  priceIndex: Record<string, PricePoint[]>
+} | null = null
+
+/**
+ * Fills every catalogue cache entry right after the nightly clear.
+ *
+ * Each part page is its own cache entry. Left to fill on demand, crawlers
+ * walking ~1,700 parts at about one a minute kept Neon awake nonstop (~6
+ * CU-hrs/day, measured 2026-12-08). Here two bulk reads (~3 MB) build every
+ * entry and Neon can sleep again a few minutes later.
+ */
+export async function warmCatalogue(): Promise<{ parts: number }> {
+  const [all, priceIndex] = await Promise.all([seoParts(undefined), _loadPriceIndex()])
+
+  const categories = new Map<Category, SeoPart[]>()
+  for (const c of CATEGORIES) {
+    categories.set(c, directoryOrder(all.filter((p) => p.category === c)))
+  }
+
+  const pages = new Map<string, PartPage>()
+  for (const part of all) {
+    // Same rule as _loadPart: the six nearest by headline price.
+    const anchor = part.bestLkr ?? part.lowLkr
+    const related = categories
+      .get(part.category)!
+      .filter((p) => p.partId !== part.partId)
+      .map((p) => ({ p, gap: Math.abs((p.bestLkr ?? p.lowLkr) - anchor) }))
+      .sort((a, b) => a.gap - b.gap)
+      .slice(0, 6)
+      .map((x) => x.p)
+    pages.set(part.partId, { part, related, series: priceIndex[part.partId] ?? [] })
+  }
+
+  prefill = { categories, pages, priceIndex }
+  try {
+    await loadPriceIndex()
+    for (const c of CATEGORIES) await Promise.all([loadCategory(c), loadPartIds(c)])
+    for (let i = 0; i < all.length; i += 50) {
+      await Promise.all(all.slice(i, i + 50).map((p) => loadPart(p.category, p.partId)))
+    }
+  } finally {
+    prefill = null
+  }
+  return { parts: all.length }
 }
 
 /** Parts matching `where`, with their offers, as the pages show them. */
@@ -221,6 +278,7 @@ async function seoParts(where: SQL | undefined): Promise<SeoPart[]> {
 export const loadPartIds = cached('seo-part-ids', _loadPartIds)
 
 async function _loadPartIds(category: Category): Promise<string[]> {
+  if (prefill) return (prefill.categories.get(category) ?? []).map((p) => p.partId)
   const rows = await getDb()
     .selectDistinct({ partId: listings.partId })
     .from(listings)
@@ -244,6 +302,10 @@ export type PartPage = { part: SeoPart; related: SeoPart[]; series: PricePoint[]
 export const loadPart = cached('seo-part', _loadPart)
 
 async function _loadPart(category: Category, partId: string): Promise<PartPage | null> {
+  if (prefill) {
+    const page = prefill.pages.get(partId)
+    return page && page.part.category === category ? page : null
+  }
   const db = getDb()
   const [part] = await seoParts(and(eq(parts.category, category), eq(parts.partId, partId)))
   // One line per cache miss, so Vercel's logs show what still reaches Neon.
@@ -309,6 +371,7 @@ export type PricePoint = { day: string; lowestLkr: number }
 export const loadPriceIndex = cached('seo-price-index', _loadPriceIndex)
 
 async function _loadPriceIndex(days = 90): Promise<Record<string, PricePoint[]>> {
+  if (prefill) return prefill.priceIndex
   const db = getDb()
   const rows = await db
     .select({

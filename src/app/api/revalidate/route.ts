@@ -1,5 +1,6 @@
 import { revalidateTag } from 'next/cache'
-import { timingSafeEqual } from 'node:crypto'
+
+import { authorized } from '@/lib/pipeline-auth'
 
 /**
  * Lets the nightly pipeline clear the read caches when it finishes.
@@ -11,24 +12,15 @@ import { timingSafeEqual } from 'node:crypto'
  * or a Server Action. It exists because GitHub Actions has no other way in.
  */
 
-function authorized(request: Request): boolean {
-  const secret = process.env.REVALIDATE_SECRET
-  if (!secret) return false
-
-  const header = request.headers.get('authorization') ?? ''
-  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-  const a = Buffer.from(token)
-  const b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 export async function POST(request: Request) {
   if (!authorized(request)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  // Two-argument form: the single-argument `revalidateTag(tag)` is deprecated
-  // in Next 16.
+  // 'max' marks entries stale; the pipeline then calls /api/warm, which
+  // refreshes them all in one burst. Not { expire: 0 }: that made the
+  // prerendered category pages (dynamicParams = false) 404 until the next
+  // build (seen locally 2026-12-08).
   revalidateTag('catalog', 'max')
 
   return Response.json({ revalidated: 'catalog' })

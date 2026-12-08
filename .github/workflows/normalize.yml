@@ -74,4 +74,11 @@ jobs:
           echo "revalidate -> HTTP $code"
           cat /tmp/revalidate.out || true
           # A failure here costs freshness, not data; the next run tries again.
-          [ "$code" = "200" ] || echo "::warning::Cache revalidation failed."
+          [ "$code" = "200" ] || { echo "::warning::Cache revalidation failed."; exit 0; }
+          # Refill every catalogue entry in one burst so Neon can sleep again,
+          # rather than once per part page as crawlers reach it. Safe to re-run.
+          sleep 5
+          code=$(curl -s -m 320 -o /tmp/warm.out -w '%{http_code}' -X POST -H "Authorization: Bearer $REVALIDATE_SECRET" "$SITE_URL/api/warm")
+          echo "warm -> HTTP $code"
+          cat /tmp/warm.out || true
+          [ "$code" = "200" ] || echo "::warning::Cache warm failed; pages will fill on first visit."
