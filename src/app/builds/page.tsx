@@ -113,6 +113,15 @@ export default async function BuildsHub() {
             parts that Sri Lankan shops have in stock, at their cheapest price, checked to fit together. Each
             one is re-picked every night.
           </p>
+          <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-2 text-[14.5px] text-ink-2">
+            <Link
+              href="/builds/choose"
+              className="inline-flex min-h-11 items-center rounded-[12px] bg-[var(--accent)] px-4 text-[14px] font-semibold text-white transition hover:bg-[var(--accent-strong)]"
+            >
+              Help me choose a PC
+            </Link>
+            Not sure which one? Answer two or three quick questions.
+          </p>
         </div>
 
         <section aria-labelledby="gaming" className="mb-7 flex flex-col gap-3.5">

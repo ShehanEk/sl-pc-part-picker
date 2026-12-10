@@ -201,9 +201,17 @@ export default async function Home() {
                 night from what is in stock.
               </p>
             </div>
-            <Link href="/builds" className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline">
-              All builds →
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link
+                href="/builds/choose"
+                className="inline-flex min-h-11 items-center rounded-[12px] bg-[var(--accent)] px-4 text-[14px] font-semibold text-white transition hover:bg-[var(--accent-strong)]"
+              >
+                Help me choose a PC
+              </Link>
+              <Link href="/builds" className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline">
+                All builds →
+              </Link>
+            </div>
           </div>
           {(['gaming', 'office'] as const).map((family) => (
             <div key={family} className="flex flex-col gap-3">
