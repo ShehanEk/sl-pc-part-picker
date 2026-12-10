@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 
+import { TIERS } from '@/builds/tiers'
 import { CATEGORIES, canonical } from '@/lib/site'
 import { listIndexableParts, loadDirectory } from '@/queries/seo'
 
@@ -37,6 +38,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily',
       priority: 0.7,
     },
+    {
+      url: canonical('/builds'),
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    ...TIERS.map((t) => ({
+      url: canonical(`/builds/${t.slug}`),
+      lastModified: new Date(),
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+    })),
     ...CATEGORIES.map((slot) => ({
       url: canonical(`/${slot}`),
       lastModified: new Date(newestIn(slot) ?? Date.now()),

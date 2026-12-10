@@ -3,7 +3,7 @@ import { and, eq, gte, sql } from 'drizzle-orm'
 
 import { getDb } from '@/db'
 import { listings, parts } from '@/db/schema'
-import { BUILD_SLOTS, type BuildPart, type BuildSlot } from '@/compat/build'
+import { BUILD_SLOTS, cpuHasGraphics, type BuildPart, type BuildSlot } from '@/compat/build'
 import { isCpuCooler } from '@/lib/specs'
 
 /**
@@ -109,6 +109,7 @@ async function _loadCatalogue(): Promise<Catalogue> {
       vramGb: p.vramGb,
       efficiencyRating: p.efficiencyRating,
       coolerSockets: p.coolerSockets,
+      integratedGraphics: p.category === 'cpu' ? (p.integratedGraphics ?? cpuHasGraphics(p.model)) : null,
       radiatorMm: p.radiatorMm,
       offers,
     })

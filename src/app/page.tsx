@@ -8,7 +8,8 @@ import { SiteFooter, SiteHeader } from './components/SiteChrome'
 import { CATEGORIES, type Category, CATEGORY_COPY, SITE_NAME, TRACKED_SHOPS, canonical, rupees, sentenceCase } from '@/lib/site'
 import { findDeals, toDealItems } from '@/lib/deals'
 import { shopStats } from '@/lib/shop-stats'
-import { loadDirectory, loadPriceIndex } from '@/queries/seo'
+import { TIERS } from '@/builds/tiers'
+import { loadBuilds, loadDirectory, loadPriceIndex } from '@/queries/seo'
 
 import { DealCard } from './components/Deals'
 import { ShopProfiles } from './components/ShopProfiles'
@@ -47,7 +48,7 @@ const EXAMPLES: { q: string; slot: Category }[] = [
 ]
 
 export default async function Home() {
-  const [directory, priceIndex] = await Promise.all([loadDirectory(), loadPriceIndex()])
+  const [directory, priceIndex, builds] = await Promise.all([loadDirectory(), loadPriceIndex(), loadBuilds()])
   const totalParts = CATEGORIES.reduce((n, slot) => n + directory[slot].length, 0)
   const deals = toDealItems(findDeals(directory, priceIndex))
 
@@ -134,6 +135,13 @@ export default async function Home() {
                 </Link>
               )
             })}
+            <Link
+              href="/builds/gaming-pc-under-400000"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-soft-border)] bg-[rgb(120_160_255/12%)] py-1.5 pl-2.5 pr-3 font-medium text-[var(--accent-strong)] transition hover:-translate-y-px"
+            >
+              <CaseIcon className="h-4 w-4" />
+              Gaming PC under Rs 400k
+            </Link>
           </div>
         </section>
 
@@ -179,6 +187,67 @@ export default async function Home() {
           </ul>
         </section>
 
+        <section
+          aria-labelledby="builds"
+          className="mb-14 flex flex-col gap-[18px] rounded-[24px] border border-[rgb(90_130_230/20%)] bg-[rgb(120_160_255/8%)] px-5 py-6 sm:px-7"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2.5">
+            <div className="flex flex-col gap-1.5">
+              <h2 id="builds" className="text-[22px] font-semibold tracking-[-0.02em]">
+                Ready-made PC builds
+              </h2>
+              <p className="m-0 max-w-[62ch] text-[15px] leading-[1.5] text-ink-2">
+                Complete parts lists that fit together, priced at tonight’s cheapest shops. Re-picked every
+                night from what is in stock.
+              </p>
+            </div>
+            <Link href="/builds" className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline">
+              All builds →
+            </Link>
+          </div>
+          {(['gaming', 'office'] as const).map((family) => (
+            <div key={family} className="flex flex-col gap-3">
+              <h3 className="eyebrow text-[11.5px]">{family === 'gaming' ? 'Gaming' : 'Office and home'}</h3>
+              <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+                {TIERS.filter((t) => t.family === family).map((t) => {
+                  const b = builds[t.slug]
+                  const cpu = b?.build.lines.find((l) => l.slot === 'cpu')?.name.replace(/^(AMD|Intel) /, '')
+                  const gpu = b?.build.lines.find((l) => l.slot === 'gpu')?.name.replace(/^(AMD|Nvidia) /, '')
+                  return (
+                    <li key={t.slug}>
+                      <Link
+                        href={`/builds/${t.slug}`}
+                        className="glass flex h-full flex-col gap-2.5 p-[18px] transition hover:-translate-y-0.5"
+                      >
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[17px] font-semibold tracking-[-0.01em]">{t.short}</span>
+                          <span className="mono rounded-full bg-[rgb(30_50_100/6%)] px-2 py-[3px] text-[11px] text-ink-2">{t.use}</span>
+                        </span>
+                        <span className="text-[13px] leading-[1.4] text-ink-2">
+                          {[cpu, gpu ?? `${t.ramGb}GB ${t.amd.ramType}`].filter(Boolean).join(' · ')}
+                        </span>
+                        <span className="mt-auto flex flex-col gap-px border-t border-[var(--hairline)] pt-2.5">
+                          <span className="eyebrow text-[11px]">Tonight</span>
+                          <span className="mono text-[16px] font-medium text-accent">
+                            {b ? rupees(b.build.total) : 'Not tonight'}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+          <p className="m-0 text-[14px] leading-[1.5] text-ink-2">
+            Rather pick every part yourself?{' '}
+            <Link href="/build" className="font-semibold text-accent hover:underline">
+              Open the PC builder
+            </Link>
+            . It checks socket, memory, power and case size as you go.
+          </p>
+        </section>
+
         {deals.length > 0 && (
           <section aria-labelledby="deals" className="flex flex-col gap-4 pb-14">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -203,34 +272,6 @@ export default async function Home() {
 
         <ShopProfiles stats={shopStats(Object.values(directory).flat(), TRACKED_SHOPS)} />
 
-        <section
-          aria-labelledby="builder"
-          className="mb-14 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 rounded-[var(--radius)] border border-[rgb(90_130_230/22%)] bg-[rgb(120_160_255/9%)] px-7 py-6"
-        >
-          <div className="flex flex-1 basis-[420px] items-start gap-4">
-            <span className="grid h-11 w-11 flex-none place-items-center rounded-[var(--radius-sm)] bg-white text-accent shadow-[var(--glass-shadow)]">
-              <CaseIcon className="h-6 w-6" />
-            </span>
-            <div className="flex flex-col gap-1">
-              <h2 id="builder" className="text-[17px] font-semibold tracking-[-0.01em]">
-                Building a whole PC?
-              </h2>
-              <p className="m-0 max-w-[62ch] text-[14.5px] leading-[1.5] text-ink-2">
-                Pick parts one at a time in the PC builder. It checks they fit together (socket,
-                memory, power, case size) and totals the cheapest shop for each part.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/build"
-            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent)] px-[18px] text-[14px] font-semibold text-white transition hover:bg-[var(--accent-strong)]"
-          >
-            Open the PC builder
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </Link>
-        </section>
       </main>
 
       <SiteFooter />

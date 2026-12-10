@@ -3,8 +3,10 @@ import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 
 import { getDb } from '@/db'
 import { listings, parts, priceHistory } from '@/db/schema'
-import type { BuildPart } from '@/compat/build'
-import { CATEGORIES, type Category } from '@/lib/site'
+import { cpuHasGraphics, type BuildPart } from '@/compat/build'
+import { buildTier, type BuiltTier, type Stock } from '@/builds/pick'
+import { TIERS } from '@/builds/tiers'
+import { CATEGORIES, TRACKED_SHOPS, type Category } from '@/lib/site'
 import type { CoolingType } from '@/lib/specs'
 
 /**
@@ -78,6 +80,8 @@ export type SeoPart = Omit<BuildPart, 'category'> & {
   radiatorMm: number | null
   vramGb: number | null
   efficiencyRating: string | null
+  /** cpu: has built-in graphics, so a build can run without a card. */
+  integratedGraphics?: boolean | null
   offers: SeoOffer[]
   /** Cheapest in-stock price, or null when nobody has it. */
   bestLkr: number | null
@@ -162,6 +166,7 @@ export async function warmCatalogue(): Promise<{ parts: number }> {
   try {
     await loadPriceIndex()
     for (const c of CATEGORIES) await Promise.all([loadCategory(c), loadPartIds(c)])
+    await loadBuilds()
     for (let i = 0; i < all.length; i += 50) {
       await Promise.all(all.slice(i, i + 50).map((p) => loadPart(p.category, p.partId)))
     }
@@ -242,6 +247,7 @@ async function seoParts(where: SQL | undefined): Promise<SeoPart[]> {
       connectors: p.connectors,
       vramGb: p.vramGb,
       efficiencyRating: p.efficiencyRating,
+      integratedGraphics: p.category === 'cpu' ? (p.integratedGraphics ?? cpuHasGraphics(p.model)) : null,
       peripheralType: p.peripheralType,
       wireless: p.wireless,
       cpuModel: p.cpuModel,
@@ -408,4 +414,33 @@ export async function listIndexableParts(): Promise<
       updatedOn: p.updatedOn,
     })),
   )
+}
+
+/**
+ * Tonight's ready-made builds for /builds, one small entry (~30 KB) for all of
+ * them.
+ *
+ * Built from the cached categories and price index, so a miss reads no more
+ * than they do, and warmCatalogue() fills it with the rest each night. A page
+ * view never runs the picker.
+ */
+export const loadBuilds = cached('seo-builds', _loadBuilds)
+
+async function _loadBuilds(): Promise<Record<string, BuiltTier | null>> {
+  const [categories, priceIndex] = await Promise.all([
+    Promise.all(CATEGORIES.map((c) => _loadCategory(c))),
+    _loadPriceIndex(),
+  ])
+  const byCategory = Object.fromEntries(CATEGORIES.map((c, i) => [c, categories[i]])) as Record<Category, SeoPart[]>
+  const stock: Stock = {
+    cpu: byCategory.cpu,
+    motherboard: byCategory.motherboard,
+    ram: byCategory.ram,
+    gpu: byCategory.gpu,
+    storage: byCategory.storage,
+    psu: byCategory.psu,
+    case: byCategory.case,
+    cooling: byCategory.cooling,
+  }
+  return Object.fromEntries(TIERS.map((t) => [t.slug, buildTier(t, stock, priceIndex, TRACKED_SHOPS)]))
 }

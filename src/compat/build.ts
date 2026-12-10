@@ -65,9 +65,35 @@ export const OPTIONAL_SLOTS: readonly BuildSlot[] = ['cooling']
 
 export const isOptionalSlot = (slot: BuildSlot) => OPTIONAL_SLOTS.includes(slot)
 
+/**
+ * Whether a processor has built-in graphics, from its model name.
+ *
+ * The parts table has a column for it that the pipeline never fills, and the
+ * naming is regular enough to read: Intel's F and KF chips have none; AMD's G
+ * and GT chips do, as does every Ryzen 7000, 8000 and 9000 chip that is not an F.
+ * Older Ryzen without a G have none.
+ */
+export function cpuHasGraphics(model: string): boolean {
+  const m = model.trim()
+  if (/^Core\b/i.test(m)) return !/\d+K?F$/i.test(m)
+  if (/^Ryzen\b/i.test(m)) {
+    if (/\d+(G|GT|GE)$/i.test(m)) return true
+    const gen = m.match(/\b([789])\d{3}/)
+    return gen !== null && !/\d+F$/i.test(m)
+  }
+  return false
+}
+
+/**
+ * Optional for this build: the cooler always, and the graphics card when the
+ * processor has built-in graphics, as in an office PC.
+ */
+export const isSlotOptional = (build: Build, slot: BuildSlot) =>
+  isOptionalSlot(slot) || (slot === 'gpu' && build.cpu?.integratedGraphics === true)
+
 /** Every required slot has a part. */
-export const isBuildComplete = (build: Partial<Record<BuildSlot, unknown>>) =>
-  BUILD_SLOTS.every((s) => isOptionalSlot(s) || Boolean(build[s]))
+export const isBuildComplete = (build: Build) =>
+  BUILD_SLOTS.every((s) => isSlotOptional(build, s) || Boolean(build[s]))
 
 export const SLOT_LABEL: Record<BuildSlot, string> = {
   cpu: 'processor',
@@ -116,6 +142,8 @@ export type BuildPart = {
   connectors?: Psu['connectors']
   /** cooling: sockets the shop's title names. */
   coolerSockets?: string[] | null
+  /** cpu: has built-in graphics. */
+  integratedGraphics?: boolean | null
 }
 
 export type Build = Partial<Record<BuildSlot, BuildPart>>

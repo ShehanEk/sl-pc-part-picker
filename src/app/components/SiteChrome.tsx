@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { CATEGORIES, CATEGORY_COPY, SITE_NAME, TRACKED_SHOPS } from '@/lib/site'
+import { TIERS, tierTitle } from '@/builds/tiers'
 import { getCatalogStats } from '@/queries/build'
 
 import { CaseIcon } from './PartIcons'
@@ -60,6 +61,12 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
         >
           Deals
         </Link>
+        <Link
+          href="/builds"
+          className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] px-3 text-[14px] font-semibold text-ink-2 transition hover:bg-white/70 hover:text-ink"
+        >
+          PC builds
+        </Link>
         {/* Secondary on purpose: the site is for finding a price, and the
             builder is for the people who want a whole machine. */}
         <Link
@@ -97,6 +104,30 @@ export function SiteFooter() {
                 className="text-[13.5px] text-ink-2 underline-offset-2 hover:text-accent hover:underline"
               >
                 PC builder
+              </Link>
+            </li>
+          </ul>
+        </nav>
+
+        <nav aria-label="Ready-made PC builds" className="mt-5">
+          <h2 className="eyebrow mb-3">Ready-made PC builds</h2>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            {TIERS.map((t) => (
+              <li key={t.slug}>
+                <Link
+                  href={`/builds/${t.slug}`}
+                  className="text-[13.5px] text-ink-2 underline-offset-2 hover:text-accent hover:underline"
+                >
+                  {tierTitle(t)}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link
+                href="/builds"
+                className="text-[13.5px] text-ink-2 underline-offset-2 hover:text-accent hover:underline"
+              >
+                All PC builds
               </Link>
             </li>
           </ul>

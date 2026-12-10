@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import {
   BUILD_SLOTS,
   buildPowerDraw,
+  cpuHasGraphics,
   evaluateBuild,
   isBuildComplete,
   nextEmptySlot,
@@ -273,6 +274,23 @@ describe('the optional cooler', () => {
     const r = evaluateBuild(noCooler)
     assert.ok(!r.checks.some((c) => c.id === 'cooler-socket'))
     assert.ok(!r.pending.some((p) => p.id === 'cooler-socket'))
+  })
+
+  it('reads built-in graphics from the processor name', () => {
+    for (const m of ['Ryzen 5 3400G', 'Ryzen 5 5600GT', 'Ryzen 7 8700G', 'Ryzen 5 7600X', 'Ryzen 7 9800X3D', 'Core i3-12100', 'Core i5-14600K', 'Core Ultra 5 225']) {
+      assert.equal(cpuHasGraphics(m), true, m)
+    }
+    for (const m of ['Ryzen 5 5500', 'Ryzen 5 5600X', 'Ryzen 5 8400F', 'Core i5-14400F', 'Core i7-14700KF', 'Core Ultra 5 225F']) {
+      assert.equal(cpuHasGraphics(m), false, m)
+    }
+  })
+
+  it('is complete without a graphics card only when the processor has built-in graphics', () => {
+    const noCard = Object.fromEntries(
+      BUILD_SLOTS.filter((s) => s !== 'cooling' && s !== 'gpu').map((s) => [s, part(s)]),
+    ) as Build
+    assert.equal(isBuildComplete(noCard), false)
+    assert.equal(isBuildComplete({ ...noCard, cpu: { ...noCard.cpu!, integratedGraphics: true } }), true)
   })
 
   it('is the step after the case, and skipping it ends the build', () => {

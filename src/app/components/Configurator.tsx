@@ -9,7 +9,7 @@ import {
   SLOT_LABEL,
   evaluateBuild,
   isBuildComplete,
-  isOptionalSlot,
+  isSlotOptional,
   nextEmptySlot,
   rankCandidates,
   suggestNextSlot,
@@ -305,7 +305,7 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
             <div className="mb-4">
               <span className="eyebrow hidden lg:block">
                 Step {stepNumber} of {BUILD_SLOTS.length}
-                {isOptionalSlot(activeSlot) ? ' · optional' : ''}
+                {isSlotOptional(build, activeSlot) ? ' · optional' : ''}
               </span>
               <h2 className="m-0 text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] lg:mt-1.5 lg:text-[30px]">
                 {build[activeSlot] ? `Change the ${SLOT_LABEL[activeSlot]}` : `Pick a ${SLOT_LABEL[activeSlot]}`}
@@ -551,8 +551,10 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
               >
                 {build[activeSlot]
                   ? 'Keep it, next →'
-                  : isOptionalSlot(activeSlot)
-                    ? 'Skip: use the cooler in the box →'
+                  : activeSlot === 'gpu' && isSlotOptional(build, 'gpu')
+                    ? 'Skip: use the processor’s graphics →'
+                    : isSlotOptional(build, activeSlot)
+                      ? 'Skip: use the cooler in the box →'
                     : 'Skip this part for now →'}
               </button>
             </div>
@@ -608,7 +610,7 @@ function Summary({
   const filled = report.filled.length
   const complete = isBuildComplete(build)
   const worst = report.checks.find((c) => c.status === 'fail')
-  const firstEmpty = BUILD_SLOTS.find((s) => !build[s] && !isOptionalSlot(s))
+  const firstEmpty = BUILD_SLOTS.find((s) => !build[s] && !isSlotOptional(build, s))
 
   return (
     <>
@@ -681,7 +683,7 @@ function Summary({
                     </>
                   ) : (
                     <span className="mt-[2px] block text-[14px] text-ink-3">
-                      {isOptionalSlot(slot) ? 'Optional · not picked' : 'Not picked'}
+                      {isSlotOptional(build, slot) ? 'Optional · not picked' : 'Not picked'}
                     </span>
                   )}
                 </div>
