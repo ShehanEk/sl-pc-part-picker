@@ -61,9 +61,11 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
         >
           Deals
         </Link>
+        {/* From tablet width up: on phones a third header link wraps the sticky
+            header onto another row. Phones reach builds from home and the footer. */}
         <Link
           href="/builds"
-          className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] px-3 text-[14px] font-semibold text-ink-2 transition hover:bg-white/70 hover:text-ink"
+          className="hidden min-h-11 items-center sm:inline-flex rounded-[var(--radius-sm)] px-3 text-[14px] font-semibold text-ink-2 transition hover:bg-white/70 hover:text-ink"
         >
           PC builds
         </Link>

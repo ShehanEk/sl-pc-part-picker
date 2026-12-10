@@ -46,7 +46,7 @@ export type BuiltTier = {
   /** Shops missing at least one slot tonight. */
   partialShops: string[]
   /** Only the lines that differ from the AMD build, and the Intel total. */
-  intel: { lines: BuildLine[]; total: number; boxCooler: boolean } | null
+  intel: { lines: BuildLine[]; total: number; boxCooler: boolean; overBudget: boolean } | null
   swaps: Swap[]
   /** Daily total of these exact parts, on days every one was in stock. */
   trend: PricePoint[]
@@ -270,6 +270,7 @@ export function buildTier(
         ),
         total: intelBest.picked.total,
         boxCooler: intelBest.picked.boxCooler,
+        overBudget: intelBest.overBudget,
       }
     : null
 

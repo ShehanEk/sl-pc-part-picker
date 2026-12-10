@@ -240,7 +240,7 @@ export default async function BuildPage({ params }: { params: Promise<{ slug: st
               <section aria-labelledby="parts" className="glass overflow-hidden">
                 <div className="hairline-b flex flex-wrap items-baseline justify-between gap-2 px-5 py-4">
                   <h2 id="parts" className="text-[16px] font-semibold tracking-[-0.015em]">The parts, at tonight’s cheapest shop</h2>
-                  <span className="text-[12.5px] text-ink-3">In stock only · checked {built.updatedOn}</span>
+                  <span className="text-[12.5px] text-ink-3">In stock only · checked {dayLabel(built.updatedOn)}</span>
                 </div>
                 <div className="price-table-wrap">
                   <table className="price-table text-[14px]">
@@ -368,6 +368,11 @@ export default async function BuildPage({ params }: { params: Promise<{ slug: st
                                 ? 'Same as AMD'
                                 : `${rupees(Math.abs(built.intel.total - built.build.total))} ${built.intel.total < built.build.total ? 'less' : 'more'} than AMD`}
                             </span>
+                            {built.intel.overBudget && (
+                              <span className="block text-[12.5px] font-semibold text-[oklch(0.5_0.15_45)]">
+                                Over the Rs {tier.budget.toLocaleString('en-LK')} budget tonight
+                              </span>
+                            )}
                           </td>
                         </tr>
                       </tbody>
@@ -376,7 +381,7 @@ export default async function BuildPage({ params }: { params: Promise<{ slug: st
                 </section>
               )}
 
-              {built.trend.length > 1 && (
+              {built.trend.length >= 7 && (
                 <section aria-labelledby="trend" className="glass flex flex-col gap-3.5 p-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 id="trend" className="text-[16px] font-semibold tracking-[-0.015em]">What these parts cost, last 90 days</h2>

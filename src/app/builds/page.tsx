@@ -17,6 +17,12 @@ export const revalidate = 172800
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
+/** 2026-12-10 → 10 Dec 2026, as on the build pages. */
+const dayLabel = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`)
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCFullYear()}`
+}
+
 const part = (b: BuiltTier | null, slot: string) =>
   b?.build.lines.find((l) => l.slot === slot)?.name.replace(/^(AMD|Intel|Nvidia|ASUS|MSI|Gigabyte|Sapphire|Zotac|PNY) /i, '') ?? '—'
 
@@ -97,7 +103,7 @@ export default async function BuildsHub() {
 
         <div className="flex flex-col gap-3.5 pb-7 pt-3.5">
           <span className="eyebrow text-[11.5px] text-accent">
-            {TIERS.length} builds{updated ? ` · Updated ${updated}` : ''}
+            {TIERS.length} builds{updated ? ` · Updated ${dayLabel(updated)}` : ''}
           </span>
           <h1 className="m-0 max-w-[22ch] text-[clamp(30px,4vw,48px)] font-semibold leading-[1.04] tracking-[-0.035em] [text-wrap:balance]">
             Gaming PC price in Sri Lanka: ready-made builds
