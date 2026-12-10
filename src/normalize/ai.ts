@@ -18,7 +18,7 @@ import type { Category } from '@/scrapers/types'
  * data; a wrongly matched row is a wrong price shown to a real buyer.
  */
 
-const MODEL = 'claude-haiku-4-5-20251001'
+const MODEL = 'claude-haiku-5-5'
 
 export type Candidate = {
   partId: string
