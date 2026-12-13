@@ -70,6 +70,8 @@ type Facet = {
   order?: string[]
   /** Like `order`, for values not known ahead of time. */
   sort?: (a: string, b: string) => number
+  /** One line under the buttons. */
+  note?: string
 }
 
 const STORAGE_TYPE = { 'm2-nvme': 'M.2 NVMe', 'm2-sata': 'M.2 SATA', sata: 'SATA' } as const
@@ -84,8 +86,14 @@ const STORAGE_TYPE = { 'm2-nvme': 'M.2 NVMe', 'm2-sata': 'M.2 SATA', sata: 'SATA
  */
 const FACETS: Record<Category, Facet[]> = {
   gpu: [
-    { label: 'GPU chipset', value: (p) => gpuChip(p.model), sort: compareGpuChips },
     { label: 'Video memory', value: (p) => (p.vramGb ? `${p.vramGb} GB` : null) },
+    {
+      label: 'GPU chipset',
+      // In-stock cards only, so the list doesn't fill with chips nobody sells now.
+      value: (p) => (p.inStockShops > 0 ? gpuChip(p.model) : null),
+      sort: compareGpuChips,
+      note: 'Only chipsets in stock today.',
+    },
   ],
   cpu: [{ label: 'Socket', value: (p) => p.socket ?? null }],
   motherboard: [
@@ -280,10 +288,12 @@ export default async function CategoryPage({
           <CategoryList
             slot={slot}
             rows={rows}
-            facets={FACETS[slot].map(({ label, order, sort }, i) => ({
+            facets={FACETS[slot].map(({ label, order, sort, note }, i) => ({
               label,
               order: sort ? [...new Set(rows.flatMap((r) => r.facets[i] ?? []))].sort(sort) : order,
+              note,
             }))}
+            brandFirst={slot === 'gpu'}
             shops={shops}
             noun={copy.plural}
           />

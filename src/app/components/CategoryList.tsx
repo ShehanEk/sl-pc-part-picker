@@ -33,7 +33,12 @@ export type ListRow = {
   offers: ListOffer[]
 }
 
-export type ListFacet = { label: string; order?: string[] }
+export type ListFacet = {
+  label: string
+  order?: string[]
+  /** One line under the buttons, e.g. why some values are missing. */
+  note?: string
+}
 
 type Sort = 'price' | 'saving' | 'shops'
 
@@ -60,12 +65,15 @@ export function CategoryList({
   facets,
   shops,
   noun,
+  brandFirst = false,
 }: {
   slot: Category
   rows: ListRow[]
   facets: ListFacet[]
   shops: string[]
   noun: string
+  /** Brand above the spec filters instead of below them. */
+  brandFirst?: boolean
 }) {
   const [hideOutOfStock, setHideOutOfStock] = useState(false)
   const [brands, setBrands] = useState<Set<string>>(new Set())
@@ -132,6 +140,30 @@ export function CategoryList({
     setShopsOn(new Set(shops))
   }
 
+  const brandFilter = Object.keys(brandCounts).length > 1 && (
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="eyebrow pb-2 text-[11px]">Brand</legend>
+      <div className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
+        {Object.entries(brandCounts)
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .map(([brand, n]) => (
+            <label key={brand} className="flex items-center justify-between gap-2.5 text-[14px]">
+              <span className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={brands.has(brand)}
+                  onChange={() => setBrands(toggle(brands, brand))}
+                  className="h-[18px] w-[18px] accent-[var(--accent)]"
+                />
+                {brand}
+              </span>
+              <span className="mono text-[12px] text-ink-3">{n}</span>
+            </label>
+          ))}
+      </div>
+    </fieldset>
+  )
+
   return (
     <div className="flex flex-wrap items-start gap-5">
       <button
@@ -164,6 +196,8 @@ export function CategoryList({
           In stock only
         </label>
 
+        {brandFirst && brandFilter}
+
         {facets.map((facet, i) =>
           Object.keys(facetCounts[i]).length > 1 && (
           <fieldset key={facet.label} className="m-0 border-0 p-0">
@@ -188,33 +222,12 @@ export function CategoryList({
                 )
               })}
             </div>
+            {facet.note && <p className="mt-2 text-[12.5px] text-ink-3">{facet.note}</p>}
           </fieldset>
           ),
         )}
 
-        {Object.keys(brandCounts).length > 1 && (
-          <fieldset className="m-0 border-0 p-0">
-            <legend className="eyebrow pb-2 text-[11px]">Brand</legend>
-            <div className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
-              {Object.entries(brandCounts)
-                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-                .map(([brand, n]) => (
-                  <label key={brand} className="flex items-center justify-between gap-2.5 text-[14px]">
-                    <span className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={brands.has(brand)}
-                        onChange={() => setBrands(toggle(brands, brand))}
-                        className="h-[18px] w-[18px] accent-[var(--accent)]"
-                      />
-                      {brand}
-                    </span>
-                    <span className="mono text-[12px] text-ink-3">{n}</span>
-                  </label>
-                ))}
-            </div>
-          </fieldset>
-        )}
+        {!brandFirst && brandFilter}
 
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="eyebrow pb-2 text-[11px]">Shops</legend>
