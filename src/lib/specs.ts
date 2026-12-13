@@ -187,6 +187,28 @@ export function sizeLabel(gb: number | null | undefined): string | null {
   return gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`
 }
 
+/** "RTX 5070 Ti 16GB" → "RTX 5070 Ti", for the GPU chipset filter. */
+export function gpuChip(model: string): string {
+  return model.replace(/\s*\d+\s*GB$/i, '').trim()
+}
+
+/**
+ * Chipset filter order: Nvidia, then AMD, then Intel, newest first within
+ * each, so "RTX 5070 Ti" comes before "RTX 5070" and GT 730 sits at the end.
+ * Nvidia's workstation cards (RTX A4500, RTX 2000 Ada, T1000) follow its
+ * gaming cards, since their numbers don't line up with the gaming ones.
+ */
+export function compareGpuChips(a: string, b: string): number {
+  const maker = (c: string) =>
+    /^(RTX\s+A\d|T\d)|\bAda\b/i.test(c) ? 1
+      : /^(RTX|GTX|GT)\b/i.test(c) ? 0
+        : /^RX\b/i.test(c) ? 2
+          : /^Arc\b/i.test(c) ? 3
+            : 4
+  const num = (c: string) => Number(c.match(/\d+/)?.[0] ?? 0)
+  return maker(a) - maker(b) || num(b) - num(a) || b.localeCompare(a)
+}
+
 /** "Core i7-13620H" → "Core i7", for the laptop Processor filter. */
 export function cpuFamily(cpu: string | null | undefined): string | null {
   if (!cpu) return null

@@ -6,7 +6,7 @@ import { CategoryList, type ListRow } from '@/app/components/CategoryList'
 import { CATEGORY_STYLE } from '@/app/components/PartIcons'
 import { SiteFooter, SiteHeader } from '@/app/components/SiteChrome'
 import { CATEGORIES, isBuildSlot, isCategory, type Category, CATEGORY_COPY, SITE_NAME, TRACKED_SHOPS, canonical, rupees, sentenceCase } from '@/lib/site'
-import { COOLING_TYPE_ORDER, consoleTypeLabel, coolingLabel, cpuFamily, driveLabel, peripheralLabel, sizeLabel, specSummary } from '@/lib/specs'
+import { COOLING_TYPE_ORDER, consoleTypeLabel, compareGpuChips, coolingLabel, cpuFamily, driveLabel, gpuChip, peripheralLabel, sizeLabel, specSummary } from '@/lib/specs'
 import { loadCategory, type SeoPart } from '@/queries/seo'
 
 /**
@@ -68,6 +68,8 @@ type Facet = {
   value: (p: SeoPart) => string | string[] | null
   /** Display order when alphabetical or numeric order would be wrong. */
   order?: string[]
+  /** Like `order`, for values not known ahead of time. */
+  sort?: (a: string, b: string) => number
 }
 
 const STORAGE_TYPE = { 'm2-nvme': 'M.2 NVMe', 'm2-sata': 'M.2 SATA', sata: 'SATA' } as const
@@ -81,7 +83,10 @@ const STORAGE_TYPE = { 'm2-nvme': 'M.2 NVMe', 'm2-sata': 'M.2 SATA', sata: 'SATA
  * filter would wrongly hide them.
  */
 const FACETS: Record<Category, Facet[]> = {
-  gpu: [{ label: 'Video memory', value: (p) => (p.vramGb ? `${p.vramGb} GB` : null) }],
+  gpu: [
+    { label: 'GPU chipset', value: (p) => gpuChip(p.model), sort: compareGpuChips },
+    { label: 'Video memory', value: (p) => (p.vramGb ? `${p.vramGb} GB` : null) },
+  ],
   cpu: [{ label: 'Socket', value: (p) => p.socket ?? null }],
   motherboard: [
     { label: 'Socket', value: (p) => p.socket ?? null },
@@ -275,7 +280,10 @@ export default async function CategoryPage({
           <CategoryList
             slot={slot}
             rows={rows}
-            facets={FACETS[slot].map(({ label, order }) => ({ label, order }))}
+            facets={FACETS[slot].map(({ label, order, sort }, i) => ({
+              label,
+              order: sort ? [...new Set(rows.flatMap((r) => r.facets[i] ?? []))].sort(sort) : order,
+            }))}
             shops={shops}
             noun={copy.plural}
           />
