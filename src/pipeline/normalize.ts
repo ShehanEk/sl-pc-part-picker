@@ -169,6 +169,7 @@ function toNewPart(identity: Identity, specs: ObservedSpecs | undefined): NewPar
         category: 'storage',
         capacityGb: identity.capacityGb,
         storageInterface: identity.storageInterface,
+        driveType: identity.driveType,
       }
     case 'case':
       return {

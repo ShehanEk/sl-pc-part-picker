@@ -74,6 +74,7 @@ export type StorageIdentity = {
   model: string
   capacityGb: number
   storageInterface: 'm2-nvme' | 'm2-sata' | 'sata' | null
+  driveType: 'ssd' | 'hdd'
 }
 
 export type CaseIdentity = {
@@ -618,6 +619,26 @@ const STORAGE_BRANDS = [
   'hikvision', 'silicon power', 'intel', 'kioxia',
 ]
 
+/**
+ * Hard-disk makers missing from STORAGE_BRANDS. Display only: adding them there
+ * would change the id of every Toshiba drive already in the catalogue.
+ */
+const HDD_ONLY_BRANDS = ['toshiba', 'hgst']
+
+/** Says SSD outright, so no hard-disk hint below can override it. */
+const SAYS_SSD = /\bssd\b|\bnvme\b|\bm\.?2\b|\bsolid\s*state\b|\bsn\d{3}\b/i
+
+/**
+ * Says hard disk: the word, a spindle speed, the 3.5-inch size, a hard-disk
+ * range, or a WD model code like WD10EZEX. Shops rarely write "HDD" in full,
+ * e.g. "Seagate Barracuda 2TB".
+ */
+const SAYS_HDD =
+  /\bhdd\b|\bhard\s*(dis[kc]|drive)\b|\brpm\b|\d{4}\s*rpm|\b3\.5\s*("|inch|in\b)|\b(barracuda|ironwolf|skyhawk|exos|ultrastar|deskstar)\b|\b(p300|n300|x300|s300|dt01\w*)\b|\bwd\d{2,3}[a-z]{4}\b/i
+
+/** Hard-disk title filler that says nothing about which model it is. */
+const HDD_FILLER = /^(hard|disk|disc|iii|rpm|nas|surveillance|performance|gaming)$/i
+
 /** Filed under storage but not a drive. */
 const NOT_STORAGE = /\b(enclosure|caddy|docking|adapter|cable|bracket|cooler|heat\s*sink)\b/i
 
@@ -657,6 +678,9 @@ export function extractStorage(rawTitle: string): StorageIdentity | null {
           ? 'sata'
           : null
 
+  const driveType: StorageIdentity['driveType'] =
+    !SAYS_SSD.test(title) && SAYS_HDD.test(title) ? 'hdd' : 'ssd'
+
   const brand = findBrand(title, STORAGE_BRANDS)
   const label = capacityGb >= 1000 ? `${capacityGb / 1000}TB` : `${capacityGb}GB`
 
@@ -675,13 +699,39 @@ export function extractStorage(rawTitle: string): StorageIdentity | null {
     .filter((t, i, all) => i === 0 || t.toLowerCase() !== all[i - 1].toLowerCase())
     .slice(0, 3)
 
+  // The id is built exactly as before hard disks were told apart, so drives
+  // already in the catalogue keep their pages and price history. Only the
+  // shown brand and model, and the stored interface, change for a hard disk.
+  const partId = slug(
+    [brand ?? 'generic', modelTokens.join('-'), label, storageInterface].filter(Boolean).join('-'),
+  )
+  if (driveType === 'ssd') {
+    return {
+      category: 'storage',
+      partId,
+      brand: brand ? brand.replace(/\b\w/g, (c) => c.toUpperCase()) : 'Unbranded',
+      model: [modelTokens.join(' '), label].filter(Boolean).join(' ').trim(),
+      capacityGb,
+      storageInterface,
+      driveType,
+    }
+  }
+
+  const shownBrand = brand ?? findBrand(title, HDD_ONLY_BRANDS)
+  const shownTokens = modelTokens.filter(
+    (t) => !HDD_FILLER.test(t) && t.toLowerCase() !== shownBrand?.toLowerCase(),
+  )
   return {
     category: 'storage',
-    partId: slug([brand ?? 'generic', modelTokens.join('-'), label, storageInterface].filter(Boolean).join('-')),
-    brand: brand ? brand.replace(/\b\w/g, (c) => c.toUpperCase()) : 'Unbranded',
-    model: [modelTokens.join(' '), label].filter(Boolean).join(' ').trim(),
+    partId,
+    brand: shownBrand
+      ? shownBrand === 'hgst' ? 'HGST' : shownBrand.replace(/\b\w/g, (c) => c.toUpperCase())
+      : 'Unbranded',
+    model: [shownTokens.join(' '), label].filter(Boolean).join(' ').trim(),
     capacityGb,
-    storageInterface,
+    // Every internal hard disk sold here is SATA, titles just rarely say so.
+    storageInterface: storageInterface ?? 'sata',
+    driveType,
   }
 }
 

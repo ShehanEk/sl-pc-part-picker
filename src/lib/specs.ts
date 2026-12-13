@@ -115,6 +115,7 @@ export function specLines(part: SpecSource): SpecLine[] {
       push('Modules', part.modules)
       break
     case 'storage':
+      push('Type', driveLabel(part.driveType))
       push('Capacity', part.capacityGb ? `${part.capacityGb} GB` : null)
       push('Interface', storageLabel(part.storageInterface))
       break
@@ -200,6 +201,11 @@ export function consoleTypeLabel(t: SpecSource['consoleType']): string | null {
 /** Exported for the Type filter, so the filter and the spec row match. */
 export function peripheralLabel(t: SpecSource['peripheralType']): string | null {
   return t ? `${t[0].toUpperCase()}${t.slice(1)}` : null
+}
+
+/** Exported for the Type filter, so the filter and the spec row match. */
+export function driveLabel(t: BuildPart['driveType'] | undefined): string | null {
+  return t === 'hdd' ? 'Hard disk' : t === 'ssd' ? 'SSD' : null
 }
 
 function storageLabel(s: BuildPart['storageInterface'] | undefined): string | null {

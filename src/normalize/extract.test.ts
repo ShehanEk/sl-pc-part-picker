@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { coolerSockets, extractConsole, extractCooling, extractLaptop, extractPeripheral } from './extract'
+import { coolerSockets, extractConsole, extractCooling, extractLaptop, extractPeripheral, extractStorage } from './extract'
 
 const id = (title: string, shelf?: string) => extractPeripheral(title, shelf)?.partId ?? null
 
@@ -214,4 +214,40 @@ test('cooling: unknown brands and a plain USB hub are dropped', () => {
   assert.equal(cool('Generic 120mm RGB Case Fan'), null)
   assert.equal(cool('Gamdias USB 3.0 Hub', 'USB & RGB HUBS'), null)
   assert.equal(cool('Gamdias RGB Hub', 'USB & RGB HUBS')?.coolingType, 'lighting')
+})
+
+test('storage: hard disks are told apart from SSDs, mostly without the word HDD', () => {
+  const type = (t: string) => extractStorage(t)?.driveType
+  for (const t of [
+    'Seagate Barracuda 2TB',
+    'Seagate IronWolf 5400RPM 256MB 4TB',
+    'Seagate Skyhawk 4TB Hard Drive',
+    'Toshiba DT01ACA100 1TB 7200 RPM Hard Drive',
+    'Western Digital Blue 1TB 3.5" SATA Desktop HDD',
+    'Western Digital Blue 1TB Hard Drive – WD10EZEX',
+    'SEAGATE EXOS 10TB 7E10 ST10000NM017B DESKTOP HARD DISK',
+    'WD Ultrastar DC HC330 10TB Hard Drive',
+  ]) assert.equal(type(t), 'hdd', t)
+  for (const t of [
+    'WD Blue SN580 1TB NVMe M.2 SSD',
+    'Samsung 990 PRO 2TB PCIe Gen4 NVMe',
+    'Lexar NS100 128GB 2.5" SATA SSD',
+    'Seagate BarraCuda 510 1TB M.2 NVMe SSD',
+    'Kingston A400 480GB',
+  ]) assert.equal(type(t), 'ssd', t)
+})
+
+test('storage: a hard disk keeps its old id but gets a clean name and SATA', () => {
+  const toshiba = extractStorage('Toshiba P300 2TB 7200RPM Desktop Hard Drive')
+  assert.equal(toshiba?.partId, 'generic-toshiba-p300-7200rpm-2tb')
+  assert.equal(toshiba?.brand, 'Toshiba')
+  assert.equal(toshiba?.model, 'P300 7200RPM 2TB')
+  assert.equal(toshiba?.storageInterface, 'sata')
+
+  const seagate = extractStorage('Seagate 1TB 7200RPM SATA III Internal Hard Drive')
+  assert.equal(seagate?.partId, 'seagate-7200rpm-iii-hard-1tb-sata')
+  assert.equal(seagate?.model, '7200RPM 1TB')
+
+  const ssd = extractStorage('PNY CS900 III 250GB 2.5" SATA SSD')
+  assert.equal(ssd?.model, 'CS900 III 250GB')
 })

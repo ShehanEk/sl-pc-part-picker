@@ -137,6 +137,7 @@ export type BuildPart = {
   modules?: number | null
   ratedWatts?: number | null
   storageInterface?: 'm2-nvme' | 'm2-sata' | 'sata' | null
+  driveType?: 'ssd' | 'hdd' | null
   /** motherboard: its own size. case: the largest board it takes. */
   formFactor?: 'ATX' | 'mATX' | 'ITX' | null
   connectors?: Psu['connectors']

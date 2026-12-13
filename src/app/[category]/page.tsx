@@ -6,7 +6,7 @@ import { CategoryList, type ListRow } from '@/app/components/CategoryList'
 import { CATEGORY_STYLE } from '@/app/components/PartIcons'
 import { SiteFooter, SiteHeader } from '@/app/components/SiteChrome'
 import { CATEGORIES, isBuildSlot, isCategory, type Category, CATEGORY_COPY, SITE_NAME, TRACKED_SHOPS, canonical, rupees, sentenceCase } from '@/lib/site'
-import { COOLING_TYPE_ORDER, consoleTypeLabel, coolingLabel, cpuFamily, peripheralLabel, sizeLabel, specSummary } from '@/lib/specs'
+import { COOLING_TYPE_ORDER, consoleTypeLabel, coolingLabel, cpuFamily, driveLabel, peripheralLabel, sizeLabel, specSummary } from '@/lib/specs'
 import { loadCategory, type SeoPart } from '@/queries/seo'
 
 /**
@@ -94,7 +94,8 @@ const FACETS: Record<Category, Facet[]> = {
     { label: 'Speed', value: (p) => (p.speedMhz ? `${p.speedMhz} MHz` : null) },
   ],
   storage: [
-    { label: 'Type', value: (p) => (p.storageInterface ? STORAGE_TYPE[p.storageInterface] : null) },
+    { label: 'Type', value: (p) => driveLabel(p.driveType), order: ['SSD', 'Hard disk'] },
+    { label: 'Interface', value: (p) => (p.storageInterface ? STORAGE_TYPE[p.storageInterface] : null) },
     {
       label: 'Capacity',
       value: (p) =>

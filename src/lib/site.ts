@@ -85,7 +85,7 @@ export const CATEGORY_COPY: Record<
     plural: 'SSDs and hard drives',
     singular: 'drive',
     blurb:
-      'NVMe, M.2 SATA and 2.5-inch SATA drives in stock in Sri Lanka, with capacity and the cheapest local price for each.',
+      'SSDs (NVMe, M.2 SATA and 2.5-inch SATA) and hard disks in stock in Sri Lanka, with capacity and the cheapest local price for each.',
   },
   psu: {
     heading: 'Power supply',

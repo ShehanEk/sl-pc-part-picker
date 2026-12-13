@@ -104,6 +104,7 @@ async function _loadCatalogue(): Promise<Catalogue> {
       modules: p.modules,
       ratedWatts: p.ratedWatts,
       storageInterface: p.storageInterface,
+      driveType: p.driveType,
       formFactor: p.formFactor,
       connectors: p.connectors,
       vramGb: p.vramGb,

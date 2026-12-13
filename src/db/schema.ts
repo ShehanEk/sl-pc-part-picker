@@ -49,6 +49,9 @@ export const storageInterfaceEnum = pgEnum('storage_interface', [
   'sata',
 ])
 
+/** What a drive is. Separate from the interface: a hard disk is also SATA. */
+export const driveTypeEnum = pgEnum('drive_type', ['ssd', 'hdd'])
+
 export const powerConnectorEnum = pgEnum('power_connector', [
   '8pin',
   '2x8pin',
@@ -104,6 +107,7 @@ export const parts = pgTable(
 
     // storage
     storageInterface: storageInterfaceEnum('storage_interface'),
+    driveType: driveTypeEnum('drive_type'),
 
     // case — `formFactor` above is reused, meaning the LARGEST board it takes.
     // A case that fits ATX also fits mATX and ITX, so one value plus an

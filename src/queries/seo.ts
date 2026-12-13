@@ -243,6 +243,7 @@ async function seoParts(where: SQL | undefined): Promise<SeoPart[]> {
       modules: p.modules,
       ratedWatts: p.ratedWatts,
       storageInterface: p.storageInterface,
+      driveType: p.driveType,
       formFactor: p.formFactor,
       connectors: p.connectors,
       vramGb: p.vramGb,
