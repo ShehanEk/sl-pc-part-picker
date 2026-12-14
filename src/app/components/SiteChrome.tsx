@@ -111,8 +111,8 @@ export function SiteFooter() {
           </ul>
         </nav>
 
-        <nav aria-label="Ready-made PC builds" className="mt-5">
-          <h2 className="eyebrow mb-3">Ready-made PC builds</h2>
+        <nav aria-label="Suggested PC builds" className="mt-5">
+          <h2 className="eyebrow mb-3">Suggested PC builds</h2>
           <ul className="flex flex-wrap gap-x-5 gap-y-2">
             {TIERS.map((t) => (
               <li key={t.slug}>

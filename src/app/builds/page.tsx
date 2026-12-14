@@ -31,8 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const totals = Object.values(builds).filter((b): b is BuiltTier => b !== null).map((b) => b.build.total)
   const from = totals.length ? Math.min(...totals) : null
   const now = new Date()
-  const title = `Gaming PC price in Sri Lanka (${MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}): ready-made builds${from ? ` from ${rupees(from)}` : ''}`
-  const description = `What a complete PC costs in Sri Lanka tonight: ${TIERS.length} ready-made gaming and office builds, every part in stock at local shops and checked to fit together.`
+  const title = `Gaming PC price in Sri Lanka (${MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}): suggested builds${from ? ` from ${rupees(from)}` : ''}`
+  const description = `What a complete PC costs in Sri Lanka tonight: ${TIERS.length} suggested gaming and office builds, every part in stock at local shops and checked to fit together.`
   return {
     title,
     description,
@@ -69,7 +69,7 @@ export default async function BuildsHub() {
       },
       {
         '@type': 'ItemList',
-        name: 'Ready-made PC builds in Sri Lanka',
+        name: 'Suggested PC builds in Sri Lanka',
         itemListElement: TIERS.map((t, i) => ({
           '@type': 'ListItem',
           position: i + 1,
@@ -106,7 +106,7 @@ export default async function BuildsHub() {
             {TIERS.length} builds{updated ? ` · Updated ${dayLabel(updated)}` : ''}
           </span>
           <h1 className="m-0 max-w-[22ch] text-[clamp(30px,4vw,48px)] font-semibold leading-[1.04] tracking-[-0.035em] [text-wrap:balance]">
-            Gaming PC price in Sri Lanka: ready-made builds
+            Gaming PC price in Sri Lanka: suggested builds
           </h1>
           <p className="m-0 max-w-[70ch] text-[16.5px] leading-[1.55] text-ink-2 [text-wrap:pretty]">
             What a complete PC costs tonight, from an office desktop to a 4K gaming machine. Every build uses

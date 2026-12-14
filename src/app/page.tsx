@@ -194,7 +194,7 @@ export default async function Home() {
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2.5">
             <div className="flex flex-col gap-1.5">
               <h2 id="builds" className="text-[22px] font-semibold tracking-[-0.02em]">
-                Ready-made PC builds
+                Suggested PC builds
               </h2>
               <p className="m-0 max-w-[62ch] text-[15px] leading-[1.5] text-ink-2">
                 Complete parts lists that fit together, priced at tonight’s cheapest shops. Re-picked every

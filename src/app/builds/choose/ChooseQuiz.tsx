@@ -183,7 +183,7 @@ export function ChooseQuiz({ builds }: { builds: QuizBuild[] }) {
       <section aria-labelledby="results-title" aria-live="polite" className="flex flex-col gap-3.5 pt-7">
         {missing || !matches || !key ? (
           <p className="m-0 text-[15px] text-ink-2">
-            {missing ? `Pick ${missing} to see your matches.` : 'No ready-made build is in stock tonight. Try again tomorrow.'}
+            {missing ? `Pick ${missing} to see your matches.` : 'No suggested build is in stock tonight. Try again tomorrow.'}
           </p>
         ) : (
           <>
