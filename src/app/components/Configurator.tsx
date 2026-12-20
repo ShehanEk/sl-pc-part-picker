@@ -119,6 +119,9 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
   // Chosen values per filter label; within a filter OR, across filters AND.
   const [picked, setPicked] = useState<Record<string, Set<string>>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
+  // Filters a step had when its part was picked, restored on coming back to
+  // it. Leaving a step without picking discards them. Kept for this visit only.
+  const [savedFilters, setSavedFilters] = useState<Partial<Record<BuildSlot, Record<string, Set<string>>>>>({})
   const panelRef = useRef<HTMLDivElement>(null)
 
   const report = useMemo(() => evaluateBuild(build), [build])
@@ -200,11 +203,11 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
    * buyer was scrolling is replaced by a new one, and starting it mid-way
    * reads as nothing having happened — the exact failure this flow replaces.
    */
-  const show = (next: View) => {
+  const show = (next: View, saved = savedFilters) => {
     setView(next)
     setExpandedShops(null)
     setQuery('')
-    setPicked({})
+    setPicked(next && next !== 'summary' ? (saved[next] ?? {}) : {})
     setOpenFilter(null)
   }
   useEffect(() => {
@@ -216,7 +219,9 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
     // A shop is only pinned when the buyer picked one. Left null, the slot keeps
     // following whichever shop is cheapest as prices move.
     setStoredBuild({ ...stored, [slot]: { partId: part.partId, shop: shop ?? null } })
-    show(nextEmptySlot({ ...build, [slot]: part }, slot) ?? 'summary')
+    const saved = { ...savedFilters, [slot]: picked }
+    setSavedFilters(saved)
+    show(nextEmptySlot({ ...build, [slot]: part }, slot) ?? 'summary', saved)
   }
 
   const skip = (slot: BuildSlot) => show(nextEmptySlot(build, slot) ?? 'summary')
@@ -225,6 +230,9 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
     const next: StoredBuild = { ...stored }
     delete next[slot]
     setStoredBuild(next)
+    const saved = { ...savedFilters }
+    delete saved[slot]
+    setSavedFilters(saved)
   }
 
   const shops = new Set(report.filled.map((s) => build[s]!.shop).filter(Boolean))
