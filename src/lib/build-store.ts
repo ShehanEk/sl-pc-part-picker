@@ -22,6 +22,8 @@ import type { BuildSlot } from '@/compat/build'
  * slot whose shop was not chosen explicitly stores `null`, so it keeps tracking
  * whichever shop is currently cheapest.
  *
+ * Refreshing the builder clears it (see `isBuilderRefresh`).
+ *
  * `sessionStorage` rather than `localStorage`: a half-finished build is
  * something you are doing now, not something to greet you next week.
  */
@@ -82,9 +84,30 @@ function takePending(): PendingAdd | null {
   return pending
 }
 
+/**
+ * True when this document is the builder itself, loaded by a refresh. A
+ * refresh means "start over"; following a link or Back keeps the build. Judged
+ * by the URL of the document that was refreshed, not the current path, so
+ * refreshing the home page and then clicking through to the builder keeps it.
+ */
+function isBuilderRefresh(): boolean {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    return nav?.type === 'reload' && new URL(nav.name).pathname === '/build'
+  } catch {
+    return false
+  }
+}
+
 function hydrate() {
   if (hydrated) return
   hydrated = true
+
+  if (isBuilderRefresh()) {
+    try {
+      session()?.removeItem(BUILD_KEY)
+    } catch {}
+  }
 
   const stored = read<StoredBuild>(BUILD_KEY) ?? {}
   // Applied here as well as in `subscribeBuild` so that a full page load from a
