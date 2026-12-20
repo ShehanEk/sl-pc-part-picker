@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
+import { FilterMenu } from './FilterMenu'
 import { CATEGORY_STYLE } from './PartIcons'
 import {
   BUILD_SLOTS,
@@ -23,6 +24,7 @@ import {
   subscribeBuild,
   type StoredBuild,
 } from '@/lib/build-store'
+import { FACETS, countBy, facetValues, sortValues, toggle, type Facet } from '@/lib/facets'
 import type { PartOffer } from '@/queries/build'
 
 /**
@@ -80,6 +82,9 @@ function withShop(part: PartOffer, shop: string | null): PartOffer {
   return offer ? { ...part, shop: offer.shop, priceLkr: offer.priceLkr } : part
 }
 
+/** Brand first, then the category page's own filters for this step. */
+const BRAND_FACET: Facet = { label: 'Brand', value: (p) => p.brand ?? null }
+
 const PICK_BUTTON =
   'flex-none rounded-[var(--radius-sm)] bg-[var(--accent)] px-5 text-[14px] font-semibold text-white transition hover:bg-[var(--accent-strong)]'
 
@@ -111,6 +116,9 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
   const [expandedShops, setExpandedShops] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('price')
+  // Chosen values per filter label; within a filter OR, across filters AND.
+  const [picked, setPicked] = useState<Record<string, Set<string>>>({})
+  const [openFilter, setOpenFilter] = useState<string | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
   const report = useMemo(() => evaluateBuild(build), [build])
@@ -132,14 +140,49 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
   const blocked = ranked.length - fitting.length
   const firstBlocked = ranked.find((r) => r.status === 'fail')?.blockedBy
 
+  /**
+   * The filters on offer for this step, built from the parts that fit the
+   * build so far. Each checklist counts only parts that also match the other
+   * filters, and drops values with none, so no tick leads to an empty list.
+   * A filter whose values never differ (the socket once a processor is
+   * picked) says nothing and is hidden.
+   */
+  const facets = useMemo(() => [BRAND_FACET, ...FACETS[activeSlot]], [activeSlot])
+  const filters = useMemo(() => {
+    const matches = (o: (typeof fitting)[number], skip?: string) =>
+      facets.every((facet) => {
+        const set = picked[facet.label]
+        return facet.label === skip || !set?.size || facetValues(facet.value(o.part)).some((v) => set.has(v))
+      })
+    return facets
+      .map((facet) => {
+        const everyValue = new Set(fitting.flatMap((o) => facetValues(facet.value(o.part))))
+        const counts = countBy(
+          fitting.filter((o) => matches(o, facet.label)).flatMap((o) => facetValues(facet.value(o.part))),
+        )
+        for (const v of picked[facet.label] ?? []) counts[v] ??= 0
+        const keys = Object.keys(counts)
+        const values = facet.sort ? keys.sort(facet.sort) : sortValues(keys, facet.order)
+        return { facet, counts, values, shown: everyValue.size > 1 }
+      })
+      .filter((f) => f.shown || (picked[f.facet.label]?.size ?? 0) > 0)
+  }, [fitting, facets, picked])
+  const filtering = Object.values(picked).some((set) => set.size > 0)
+
   const items = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const narrowed = fitting.filter((o) =>
+      facets.every((facet) => {
+        const set = picked[facet.label]
+        return !set?.size || facetValues(facet.value(o.part)).some((v) => set.has(v))
+      }),
+    )
     const filtered = terms.length
-      ? fitting.filter((o) => {
+      ? narrowed.filter((o) => {
           const hay = `${o.part.model} ${o.part.brand} ${o.part.shop ?? ''}`.toLowerCase()
           return terms.every((t) => hay.includes(t))
         })
-      : fitting
+      : narrowed
     const sorted = [...filtered]
     if (sort === 'price') sorted.sort((a, b) => (a.part.priceLkr ?? 0) - (b.part.priceLkr ?? 0))
     if (sort === 'name') sorted.sort((a, b) => a.part.model.localeCompare(b.part.model))
@@ -150,7 +193,7 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
       sorted.sort((a, b) => Number(a.status !== 'pass') - Number(b.status !== 'pass'))
     }
     return sorted
-  }, [fitting, query, sort, activeSlot])
+  }, [fitting, facets, picked, query, sort, activeSlot])
 
   /**
    * Every step change scrolls the panel to the top. On a phone the list the
@@ -161,6 +204,8 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
     setView(next)
     setExpandedShops(null)
     setQuery('')
+    setPicked({})
+    setOpenFilter(null)
   }
   useEffect(() => {
     // `null` is the state on load, where the page is already at the top.
@@ -374,11 +419,48 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
               </div>
             </div>
 
+            {filters.length > 0 && (
+              <div
+                role="group"
+                aria-label="Filters"
+                className="-mx-5 mb-4 flex items-center gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+              >
+                {filters.map(({ facet, counts, values }) => (
+                  <FilterMenu
+                    key={facet.label}
+                    label={facet.label}
+                    values={values}
+                    counts={counts}
+                    note={facet.note}
+                    picked={picked[facet.label] ?? new Set()}
+                    open={openFilter === facet.label}
+                    onOpen={() => setOpenFilter(facet.label)}
+                    onClose={() => setOpenFilter(null)}
+                    onToggle={(value) =>
+                      setPicked({ ...picked, [facet.label]: toggle(picked[facet.label] ?? new Set(), value) })
+                    }
+                  />
+                ))}
+                {filtering && (
+                  <button
+                    type="button"
+                    onClick={() => setPicked({})}
+                    className="h-10 flex-none whitespace-nowrap px-1.5 text-[13px] font-medium text-accent"
+                  >
+                    Clear filters
+                  </button>
+                )}
+                <span className="ml-auto hidden flex-none text-[13px] text-ink-3 sm:inline">
+                  {items.length} of {fitting.length}
+                </span>
+              </div>
+            )}
+
             <div className="glass overflow-hidden">
               {items.length === 0 ? (
                 <div className="px-5 py-8 text-[13.5px] text-ink-3">
-                  {query
-                    ? `Nothing matches “${query}”.`
+                  {filtering || query
+                    ? `Nothing matches ${query ? `“${query}”` : 'these filters'}.`
                     : "Nothing in stock fits the parts you've chosen. Try changing another slot."}
                 </div>
               ) : (
@@ -527,7 +609,7 @@ export function Configurator({ catalogue }: { catalogue: Catalogue }) {
 
               {items.length > 40 && (
                 <div className="px-5 py-3 text-[12.5px] text-ink-4">
-                  and {items.length - 40} more, cheapest first — narrow it with search.
+                  and {items.length - 40} more, cheapest first — narrow it with the filters or search.
                 </div>
               )}
             </div>

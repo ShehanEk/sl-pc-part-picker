@@ -4,7 +4,7 @@ import { and, eq, gte, sql } from 'drizzle-orm'
 import { getDb } from '@/db'
 import { listings, parts } from '@/db/schema'
 import { BUILD_SLOTS, cpuHasGraphics, type BuildPart, type BuildSlot } from '@/compat/build'
-import { isCpuCooler } from '@/lib/specs'
+import { isCpuCooler, type CoolingType } from '@/lib/specs'
 
 /**
  * Catalogue for the configurator.
@@ -34,6 +34,8 @@ export type PartOffer = BuildPart & {
   vramGb: number | null
   efficiencyRating: string | null
   radiatorMm: number | null
+  /** cooling: air or AIO, for the builder's Type filter. */
+  coolingType: CoolingType | null
 }
 
 export type Catalogue = Record<BuildSlot, PartOffer[]>
@@ -112,6 +114,7 @@ async function _loadCatalogue(): Promise<Catalogue> {
       coolerSockets: p.coolerSockets,
       integratedGraphics: p.category === 'cpu' ? (p.integratedGraphics ?? cpuHasGraphics(p.model)) : null,
       radiatorMm: p.radiatorMm,
+      coolingType: p.coolingType,
       offers,
     })
   }

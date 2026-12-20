@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 
+import { countBy, facetValues, sortValues, toggle } from '@/lib/facets'
 import { matchesQuery } from '@/lib/search'
 import type { Category } from '@/lib/site'
 
@@ -393,43 +394,4 @@ export function CategoryList({
       </section>
     </div>
   )
-}
-
-/** A row's value(s) for one facet, as a list. */
-function facetValues(v: string | string[] | null): string[] {
-  return v === null ? [] : Array.isArray(v) ? v : [v]
-}
-
-function countBy(values: string[]): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const v of values) out[v] = (out[v] ?? 0) + 1
-  return out
-}
-
-function toggle(set: Set<string>, value: string): Set<string> {
-  const next = new Set(set)
-  if (next.has(value)) next.delete(value)
-  else next.add(value)
-  return next
-}
-
-/**
- * "8 GB" before "12 GB": numbers by value, everything else alphabetically,
- * unless the facet gives its own order (80+ Bronze before Gold before Platinum).
- */
-function sortValues(values: string[], order?: string[]): string[] {
-  if (order) {
-    const rank = (v: string) => (order.includes(v) ? order.indexOf(v) : order.length)
-    return values.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-  }
-  const num = (v: string) => {
-    const m = v.match(/^([\d.]+)\s*(TB|GB|W)?/)
-    if (!m) return null
-    return Number(m[1]) * (m[2] === 'TB' ? 1000 : 1)
-  }
-  return values.sort((a, b) => {
-    const x = num(a)
-    const y = num(b)
-    return x !== null && y !== null ? x - y : a.localeCompare(b)
-  })
 }

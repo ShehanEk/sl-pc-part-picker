@@ -6,8 +6,9 @@ import { CategoryList, type ListRow } from '@/app/components/CategoryList'
 import { CATEGORY_STYLE } from '@/app/components/PartIcons'
 import { SiteFooter, SiteHeader } from '@/app/components/SiteChrome'
 import { CATEGORIES, isBuildSlot, isCategory, type Category, CATEGORY_COPY, SITE_NAME, TRACKED_SHOPS, canonical, rupees, sentenceCase } from '@/lib/site'
-import { COOLING_TYPE_ORDER, consoleTypeLabel, compareGpuChips, coolingLabel, cpuFamily, driveLabel, gpuChip, peripheralLabel, sizeLabel, specSummary } from '@/lib/specs'
-import { loadCategory, type SeoPart } from '@/queries/seo'
+import { FACETS } from '@/lib/facets'
+import { specSummary } from '@/lib/specs'
+import { loadCategory } from '@/queries/seo'
 
 /**
  * One browse page per category — /gpu, /cpu, /psu and so on.
@@ -60,101 +61,6 @@ export async function generateMetadata({
       type: 'website',
     },
   }
-}
-
-type Facet = {
-  label: string
-  /** Several values when a part belongs under each, e.g. a cooler's sockets. */
-  value: (p: SeoPart) => string | string[] | null
-  /** Display order when alphabetical or numeric order would be wrong. */
-  order?: string[]
-  /** Like `order`, for values not known ahead of time. */
-  sort?: (a: string, b: string) => number
-  /** One line under the buttons. */
-  note?: string
-}
-
-const STORAGE_TYPE = { 'm2-nvme': 'M.2 NVMe', 'm2-sata': 'M.2 SATA', sata: 'SATA' } as const
-
-/**
- * The specs worth filtering on, per category, in sidebar order.
- *
- * Only specs the data actually covers: a filter over a mostly-empty column
- * hides most of the list. Processors have no memory-type filter on purpose:
- * LGA1700 chips take either generation, so their `ramType` is null, and a DDR5
- * filter would wrongly hide them.
- */
-const FACETS: Record<Category, Facet[]> = {
-  gpu: [
-    { label: 'Video memory', value: (p) => (p.vramGb ? `${p.vramGb} GB` : null) },
-    {
-      label: 'GPU chipset',
-      // In-stock cards only, so the list doesn't fill with chips nobody sells now.
-      value: (p) => (p.inStockShops > 0 ? gpuChip(p.model) : null),
-      sort: compareGpuChips,
-      note: 'Only chipsets in stock today.',
-    },
-  ],
-  cpu: [{ label: 'Socket', value: (p) => p.socket ?? null }],
-  motherboard: [
-    { label: 'Socket', value: (p) => p.socket ?? null },
-    { label: 'Memory type', value: (p) => p.ramType ?? null },
-    { label: 'Form factor', value: (p) => p.formFactor ?? null },
-  ],
-  ram: [
-    { label: 'Memory type', value: (p) => p.ramType ?? null },
-    { label: 'Capacity', value: (p) => (p.capacityGb ? `${p.capacityGb} GB` : null) },
-    { label: 'Speed', value: (p) => (p.speedMhz ? `${p.speedMhz} MHz` : null) },
-  ],
-  storage: [
-    { label: 'Type', value: (p) => driveLabel(p.driveType), order: ['SSD', 'Hard disk'] },
-    { label: 'Interface', value: (p) => (p.storageInterface ? STORAGE_TYPE[p.storageInterface] : null) },
-    {
-      label: 'Capacity',
-      value: (p) =>
-        p.capacityGb
-          ? p.capacityGb >= 1000
-            ? `${p.capacityGb / 1000} TB`
-            : `${p.capacityGb} GB`
-          : null,
-    },
-  ],
-  psu: [
-    { label: 'Wattage', value: (p) => (p.ratedWatts ? `${p.ratedWatts} W` : null) },
-    {
-      label: 'Efficiency',
-      value: (p) => p.efficiencyRating ?? null,
-      order: ['80+', '80+ Bronze', '80+ Silver', '80+ Gold', '80+ Platinum', '80+ Titanium'],
-    },
-  ],
-  case: [{ label: 'Form factor', value: (p) => p.formFactor ?? null }],
-  peripherals: [
-    {
-      label: 'Type',
-      value: (p) => peripheralLabel(p.peripheralType),
-      order: ['Keyboard', 'Mouse', 'Gamepad'],
-    },
-    {
-      label: 'Connection',
-      value: (p) => (p.wireless == null ? null : p.wireless ? 'Wireless' : 'Wired'),
-    },
-  ],
-  laptops: [
-    { label: 'Graphics', value: (p) => p.gpuModel ?? null },
-    { label: 'Processor', value: (p) => cpuFamily(p.cpuModel) },
-    { label: 'Memory', value: (p) => (p.memoryGb ? `${p.memoryGb} GB` : null) },
-    { label: 'Storage', value: (p) => sizeLabel(p.storageGb) },
-  ],
-  consoles: [
-    { label: 'Type', value: (p) => consoleTypeLabel(p.consoleType), order: ['Console', 'Handheld'] },
-    { label: 'Platform', value: (p) => p.platform ?? null },
-  ],
-  cooling: [
-    { label: 'Type', value: (p) => coolingLabel(p.coolingType), order: COOLING_TYPE_ORDER },
-    // A cooler fits several sockets, so it is counted and matched under each.
-    { label: 'Socket', value: (p) => (p.coolerSockets?.length ? p.coolerSockets : null) },
-    { label: 'Radiator', value: (p) => (p.radiatorMm ? `${p.radiatorMm} mm` : null) },
-  ],
 }
 
 export default async function CategoryPage({
